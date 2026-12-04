@@ -31,15 +31,24 @@ if (-not $version -or -not $expected) {
     throw "This version of the Action pins no attestree-publish build for $rid."
 }
 
-$cli = Join-Path ([IO.Path]::GetTempPath()) "attestree-publish-$version-$name"
+# #7454: never a name anyone could know ahead in a temp folder other users share. The CLI is downloaded into a new
+# directory under the runner's per-job temp, named by a fresh GUID (New-Item refuses one that is already there), that no
+# other account may write into; it is hashed there and run from there, so the file run is the file hashed.
+$tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
+$cliDir = Join-Path $tempRoot "attestree-publish-$([guid]::NewGuid().ToString('N'))"
+$null = New-Item -ItemType Directory -Path $cliDir
+if (-not $IsWindows) {
+    chmod 700 $cliDir
+}
+$cli = Join-Path $cliDir $name
 Invoke-WebRequest -Uri "https://github.com/attestree/publish/releases/download/cli-v$version/$name" -OutFile $cli
 $actual = (Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($actual -ne $expected) {
-    Remove-Item -LiteralPath $cli -Force
+    Remove-Item -LiteralPath $cliDir -Recurse -Force
     throw "The downloaded $name hashes to $actual, not the $expected this version of the Action pins. Nothing was run."
 }
 if (-not $IsWindows) {
-    chmod +x $cli
+    chmod 700 $cli
 }
 
 $cliArgs = [System.Collections.Generic.List[string]]::new()
@@ -82,5 +91,11 @@ if ($env:ATTESTREE_VERBOSE -eq 'true') {
     $cliArgs.Add('--verbose')
 }
 
-& $cli @cliArgs
-exit $LASTEXITCODE
+try {
+    & $cli @cliArgs
+    $exitCode = $LASTEXITCODE
+}
+finally {
+    Remove-Item -LiteralPath $cliDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+exit $exitCode

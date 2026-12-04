@@ -138,10 +138,15 @@
           Pack="true"
           PackagePath="LICENSE"
           Condition="'$(IsPackable)' == 'true' AND '$(SourceLicense)' == 'OSS-Apache-2.0'" />
-    <None Include="$(MSBuildThisFileDirectory)LICENSE-COMMERCIAL"
-          Pack="true"
-          PackagePath="LICENSE"
-          Condition="'$(IsPackable)' == 'true' AND '$(SourceLicense)' == 'Commercial-EULA'" />
   </ItemGroup>
+
+  <!--
+    The package licence for a packable Commercial-EULA project lives in build/, which the Community
+    Edition mirror does not carry (#1474 P2(d)): this file is mirrored with the shim's source, and the
+    public tree must not name that licence file. Where build/ is absent (the CE tree, which
+    builds only the Apache-2.0 shim) nothing commercial is packed.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)build/package-licence-commercial.props"
+          Condition="Exists('$(MSBuildThisFileDirectory)build/package-licence-commercial.props')" />
 
 </Project>

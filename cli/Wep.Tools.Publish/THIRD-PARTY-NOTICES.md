@@ -2,7 +2,7 @@
 
 `attestree-publish` is licensed under the Apache License 2.0 (see `LICENSE`). Its single-file, self-contained builds also carry the software below, under the licenses that follow. Each release ships this file next to the binaries, together with the .NET runtime's own third-party notices, `dotnet-runtime-THIRD-PARTY-NOTICES.txt`.
 
-## YamlDotNet 16.3.0
+## YamlDotNet 18.1.0
 
 MIT License. https://github.com/aaubry/YamlDotNet
 

@@ -53,8 +53,12 @@ async function main() {
   if (actual !== expected) {
     fail('The downloaded ' + name + ' hashes to ' + actual + ', not the ' + expected + ' this version of the task pins. Nothing was run.');
   }
-  const cli = path.join(os.tmpdir(), 'attestree-publish-' + version + '-' + name);
-  fs.writeFileSync(cli, bytes, { mode: 0o755 });
+  // #7454: never a name anyone could know ahead in a temp folder other users share. mkdtemp makes a new directory with a
+  // random name that only this account may enter, under the agent's per-job temp, and the CLI is created new in it
+  // ('wx' refuses a file that is already there): the bytes hashed above are the bytes that run.
+  const dir = fs.mkdtempSync(path.join(process.env['AGENT_TEMPDIRECTORY'] || os.tmpdir(), 'attestree-publish-'));
+  const cli = path.join(dir, name);
+  fs.writeFileSync(cli, bytes, { mode: 0o700, flag: 'wx' });
 
   const args = ['--instance', input('instance'), '--package-id', input('packageId'), '--version', input('version')];
   for (const line of input('installers').split(/\r?\n/)) {
@@ -88,6 +92,7 @@ async function main() {
     SYSTEM_ACCESSTOKEN: process.env['ENDPOINT_AUTH_PARAMETER_SYSTEMVSSCONNECTION_ACCESSTOKEN'] || process.env['SYSTEM_ACCESSTOKEN'] || '',
   });
   const run = spawnSync(cli, args, { stdio: 'inherit', env });
+  fs.rmSync(dir, { recursive: true, force: true });
   if (run.error) {
     fail('attestree-publish could not be started.');
   }
